@@ -61,7 +61,7 @@ function ItemEditor() {
         )}
       </div>
 
-      <ResizablePanelGroup direction="horizontal" className="min-h-0 flex-1">
+      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
         <ResizablePanel defaultSize={32} minSize={22} maxSize={50}>
           <ItemList
             items={items}
