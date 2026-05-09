@@ -74,14 +74,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Infantry Developer Console" },
+      { name: "description", content: "Authoring console for Infantry Online private-server zone data files." },
+      { name: "author", content: "Infantry Developer Console" },
+      { property: "og:title", content: "Infantry Developer Console" },
+      { property: "og:description", content: "Browse, search, and edit .itm zone data for private Infantry servers." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
