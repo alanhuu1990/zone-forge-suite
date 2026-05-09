@@ -2,12 +2,12 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useSettings } from "@/lib/settings-store";
 import { Terminal } from "lucide-react";
 
-const NAV = [
+const NAV: { to: "/" | "/items" | "/items/validate" | "/settings"; label: string; exact?: boolean }[] = [
   { to: "/", label: "Dashboard", exact: true },
   { to: "/items", label: "Item Editor" },
   { to: "/items/validate", label: "Validate" },
   { to: "/settings", label: "Settings" },
-] as const;
+];
 
 export function AppHeader() {
   const useMock = useSettings((s) => s.useMock);
