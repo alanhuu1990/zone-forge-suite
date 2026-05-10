@@ -13,8 +13,12 @@ router = APIRouter(tags=["zones"])
 _log = get_logger(__name__)
 
 
+# Sync handlers: zones_service.load_zone_records / scan_directory /
+# add_zone_by_path all perform synchronous filesystem I/O. Declaring these
+# as plain `def` lets FastAPI run them in its threadpool instead of
+# blocking the event loop on disk reads or directory walks.
 @router.get("/zones", response_model=list[Zone])
-async def list_zones() -> list[Zone]:
+def list_zones() -> list[Zone]:
     try:
         records = zones_service.load_zone_records()
     except FileNotFoundError as exc:
@@ -39,10 +43,10 @@ async def list_zones() -> list[Zone]:
 
 
 @router.post("/zones/scan", response_model=ScanResponse)
-async def scan_zones(body: ScanRequest) -> ScanResponse:
+def scan_zones(body: ScanRequest) -> ScanResponse:
     """Scan a directory for `.itm` files and register them as zones."""
     try:
-        added = zones_service.scan_directory(body.directory, body.recursive)
+        result = zones_service.scan_directory(body.directory, body.recursive)
     except FileNotFoundError as exc:
         raise ApiError(
             400,
@@ -57,15 +61,14 @@ async def scan_zones(body: ScanRequest) -> ScanResponse:
             detail=str(exc),
         ) from exc
 
-    total_dynamic = len(zones_service._dynamic_zones)
     return ScanResponse(
-        added=[Zone(id=z.id, name=z.name, path=z.path_display) for z in added],
-        skipped=total_dynamic - len(added),
+        added=[Zone(id=z.id, name=z.name, path=z.path_display) for z in result.added],
+        skipped=result.skipped,
     )
 
 
 @router.post("/zones/add", response_model=Zone)
-async def add_zone(body: AddZoneRequest) -> Zone:
+def add_zone(body: AddZoneRequest) -> Zone:
     """Add a single `.itm` file as a zone by its absolute path."""
     try:
         rec = zones_service.add_zone_by_path(body.path)
@@ -79,6 +82,12 @@ async def add_zone(body: AddZoneRequest) -> Zone:
         raise ApiError(
             400,
             code="INVALID_ITM_PATH",
+            detail=str(exc),
+        ) from exc
+    except PermissionError as exc:
+        raise ApiError(
+            403,
+            code="OUTSIDE_ASSETS_ROOT",
             detail=str(exc),
         ) from exc
     except Exception as exc:

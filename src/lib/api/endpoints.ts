@@ -53,9 +53,24 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
     return undefined as T;
   }
 
+  // Surface backend/proxy regressions loudly instead of returning a silent
+  // `undefined` that would only blow up later in the call site (e.g. when
+  // a query selector tries to read `.items`).
   const ct = res.headers.get("content-type");
   if (!ct?.includes("application/json")) {
-    return undefined as T;
+    let snippet = "";
+    try {
+      snippet = (await res.text()).slice(0, 200);
+    } catch {
+      /* response body already consumed or unreadable */
+    }
+    throw new ApiRequestError(
+      `Unexpected response content-type: ${ct ?? "(missing)"}${
+        snippet ? ` — body starts with: ${snippet}` : ""
+      }`,
+      res.status,
+      "INVALID_RESPONSE",
+    );
   }
 
   return res.json() as Promise<T>;

@@ -15,8 +15,11 @@ router = APIRouter(tags=["validation"])
 _log = get_logger(__name__)
 
 
+# Sync handler: itm_csv.load_all_items() does blocking file I/O, so let
+# FastAPI offload this route to its threadpool instead of blocking the
+# event loop on path.read_text().
 @router.post("/zones/{zone_id}/validation", response_model=ValidationReport)
-async def validate_zone(
+def validate_zone(
     zone_id: str,
     body: ValidationRequest | None = Body(default=None),
 ) -> ValidationReport:

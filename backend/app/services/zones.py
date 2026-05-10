@@ -39,9 +39,28 @@ def _make_zone_id(itm: Path) -> str:
     return f"{itm.stem}-{digest}"
 
 
+def _enforce_assets_root(p: Path) -> Path:
+    """Reject paths outside ZONE_ASSETS_ROOT when the sandbox is configured.
+
+    Mirrors the manifest-side check in `_resolve_itm_path()` so dynamic
+    add/scan endpoints can't escape the same sandbox.
+    """
+    root_raw = os.environ.get("ZONE_ASSETS_ROOT")
+    if not root_raw:
+        return p
+    root = Path(root_raw).resolve()
+    try:
+        p.relative_to(root)
+    except ValueError as exc:
+        raise PermissionError(
+            f"ITM path must live under ZONE_ASSETS_ROOT ({root}): {p}"
+        ) from exc
+    return p
+
+
 def add_zone_by_path(itm_path: str) -> ZoneRecord:
     """Add a single `.itm` file as a dynamic zone. Deduplicates by resolved path."""
-    p = Path(itm_path).resolve()
+    p = _enforce_assets_root(Path(itm_path).resolve())
     if not p.is_file():
         raise FileNotFoundError(f"ITM file not found: {p}")
     if p.suffix.lower() != ".itm":
@@ -55,8 +74,11 @@ def add_zone_by_path(itm_path: str) -> ZoneRecord:
         for mz in _load_manifest_zones():
             if mz.itm_path == p:
                 return mz
-    except (FileNotFoundError, Exception):
-        pass  # manifest may not exist; that's fine
+    except FileNotFoundError:
+        # Manifest may legitimately be absent in dynamic-only setups.
+        # Other failures (YAML parse errors, sandbox violations) must
+        # propagate so misconfiguration is surfaced.
+        pass
 
     zid = _make_zone_id(p)
     name = f"{p.parent.name}/{p.stem}" if p.parent.name else p.stem
@@ -65,10 +87,22 @@ def add_zone_by_path(itm_path: str) -> ZoneRecord:
     return rec
 
 
-def scan_directory(directory: str, recursive: bool = True) -> list[ZoneRecord]:
+@dataclass(frozen=True)
+class ScanResult:
+    """Return value for `scan_directory()` — counts are scoped to this scan."""
+
+    added: list[ZoneRecord]
+    skipped: int
+    """Number of .itm files in the scanned tree that were NOT newly added
+    (already-known dynamic zone, manifest entry, or rejected for any reason)."""
+
+
+def scan_directory(directory: str, recursive: bool = True) -> ScanResult:
     """Walk *directory* for `.itm` files, register each as a dynamic zone.
 
-    Returns only the **newly added** records (skips duplicates silently).
+    Returns the newly added records plus a count of files that were skipped
+    in this scan only — not derived from global state, so concurrent or
+    earlier additions don't inflate the number.
     """
     d = Path(directory).resolve()
     if not d.is_dir():
@@ -76,14 +110,18 @@ def scan_directory(directory: str, recursive: bool = True) -> list[ZoneRecord]:
 
     known_before = {r.itm_path for r in _dynamic_zones}
     pattern = "**/*.itm" if recursive else "*.itm"
+    seen = 0
     for itm_file in sorted(d.glob(pattern)):
-        if itm_file.is_file():
-            try:
-                add_zone_by_path(str(itm_file))
-            except (ValueError, FileNotFoundError):
-                continue  # skip non-.itm or broken symlinks
+        if not itm_file.is_file():
+            continue
+        seen += 1
+        try:
+            add_zone_by_path(str(itm_file))
+        except (ValueError, FileNotFoundError, PermissionError):
+            continue  # skip non-.itm, broken symlinks, sandbox-rejected
 
-    return [r for r in _dynamic_zones if r.itm_path not in known_before]
+    added = [r for r in _dynamic_zones if r.itm_path not in known_before]
+    return ScanResult(added=added, skipped=seen - len(added))
 
 
 def clear_dynamic_zones() -> None:

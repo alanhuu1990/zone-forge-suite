@@ -64,7 +64,7 @@ export function ZoneDiscoveryDialog() {
               id="manual-path"
               value={manualPath}
               onChange={(e) => setManualPath(e.target.value)}
-              placeholder="D:\path\to\zone.itm"
+              placeholder="D:\\path\\to\\zone.itm"
               className="flex-1 font-mono text-xs"
             />
             <Button
@@ -98,7 +98,7 @@ export function ZoneDiscoveryDialog() {
               id="scan-dir"
               value={scanDir}
               onChange={(e) => setScanDir(e.target.value)}
-              placeholder="D:\path\to\assets"
+              placeholder="D:\\path\\to\\assets"
               className="flex-1 font-mono text-xs"
             />
             <Button

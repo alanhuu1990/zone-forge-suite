@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { listItems, listZones, validateZone } from "@/lib/api/endpoints";
+import { MOCK_ZONES, getMockItems } from "@/lib/api/mock-data";
 import { useSettings } from "@/lib/settings-store";
 import type { ItemRow, ValidationFinding as ApiFinding } from "@/lib/api/types";
 import {
@@ -86,15 +87,27 @@ function computeClientFindings(items: ItemRow[]): ApiFinding[] {
 
 function ValidatePage() {
   const useMock = useSettings((s) => s.useMock);
-  const zonesQ = useQuery({ queryKey: ["zones"], queryFn: listZones });
+  // Match /items: branch on useMock so this route works with no backend.
+  const zonesQ = useQuery({
+    queryKey: ["zones", useMock ? "mock" : "live"],
+    queryFn: () => (useMock ? Promise.resolve(MOCK_ZONES) : listZones()),
+  });
   const [zoneId, setZoneId] = useState<string | null>(null);
   const activeZone = zoneId ?? zonesQ.data?.[0]?.id ?? null;
 
   const [weaponsOnly, setWeaponsOnly] = useState(false);
 
   const itemsQ = useQuery({
-    queryKey: ["items", activeZone],
-    queryFn: () => listItems(activeZone!),
+    queryKey: ["items", "mock", activeZone],
+    queryFn: () => {
+      const items = getMockItems(activeZone!);
+      return Promise.resolve({
+        items,
+        total: items.length,
+        page: 1,
+        pageSize: items.length,
+      });
+    },
     enabled: !!activeZone && useMock,
   });
 

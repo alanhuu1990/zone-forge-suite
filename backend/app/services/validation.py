@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 
 from app.models.schemas import ItemRow, ValidationFinding
@@ -40,6 +41,10 @@ def run_validation(items: list[ItemRow]) -> list[ValidationFinding]:
             try:
                 n = float(v)
             except ValueError:
+                continue
+            # Mirror client-side Number.isFinite() check so 'Infinity'/'NaN'
+            # tokens don't trigger spurious magnitude warnings on the server.
+            if not math.isfinite(n):
                 continue
             if abs(n) > 1e7:
                 findings.append(

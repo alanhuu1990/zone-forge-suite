@@ -2,10 +2,12 @@
  * Verification script — loads a real .itm file, parses it as CSV,
  * and checks the item-schema field mappings against actual data.
  *
- * Usage:  npx tsx scripts/verify-schema.ts
+ * Usage:
+ *   npx tsx scripts/verify-schema.ts <path-to-itm-file>
+ *   ITM_PATH=/path/to/ctfpl.itm npx tsx scripts/verify-schema.ts
  */
 
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { ITEM_SCHEMAS, getFieldLabel, getFieldDef } from "../src/lib/item-schema";
 
 // ── CSV parser (handles quoted fields with commas) ──────────────────────────
@@ -40,11 +42,21 @@ function parseCsvRow(line: string): string[] {
 }
 
 // ── Load sample .itm ────────────────────────────────────────────────────────
-const ITM_PATH = "D:\\personal\\free-infantry\\assets\\CTFPL\\CTFPL\\CTFPL Zone Server\\assets\\ctfpl.itm";
+const ITM_PATH = process.env.ITM_PATH ?? process.argv[2];
+if (!ITM_PATH) {
+  console.error("Usage: npx tsx scripts/verify-schema.ts <path-to-itm-file>");
+  console.error("   or: ITM_PATH=/path/to/ctfpl.itm npx tsx scripts/verify-schema.ts");
+  process.exit(2);
+}
+if (!existsSync(ITM_PATH)) {
+  console.error(`ITM file not found: ${ITM_PATH}`);
+  process.exit(2);
+}
+
 const raw = readFileSync(ITM_PATH, "utf-8");
 const lines = raw.split(/\r?\n/).filter((l) => l.trim().length > 0);
 
-console.log(`Loaded ${lines.length} item rows from ctfpl.itm\n`);
+console.log(`Loaded ${lines.length} item rows from ${ITM_PATH}\n`);
 
 // ── Stats ───────────────────────────────────────────────────────────────────
 const kindCounts = new Map<number, number>();

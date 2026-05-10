@@ -10,6 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { KindBadge } from "./kind-badge";
 import { RawColumnsGrid } from "./raw-columns-grid";
 import { patchItem } from "@/lib/api/endpoints";
+import { patchMockItem } from "@/lib/api/mock-data";
+import { useSettings } from "@/lib/settings-store";
 import type { ItemRow } from "@/lib/api/types";
 import { Copy, RotateCcw, Save, ShieldCheck } from "lucide-react";
 
@@ -21,6 +23,7 @@ interface Props {
 export function ItemInspector({ zoneId, item }: Props) {
   const [draft, setDraft] = useState<ItemRow>(item);
   const qc = useQueryClient();
+  const useMock = useSettings((s) => s.useMock);
 
   // Reset draft when selection or upstream item changes
   useEffect(() => {
@@ -39,9 +42,23 @@ export function ItemInspector({ zoneId, item }: Props) {
     return false;
   }, [draft, item]);
 
+  // Branch save target on mock mode so /items keeps working without a
+  // running FastAPI backend (mirrors the listZones/listItems branching in
+  // src/routes/items.tsx).
   const save = useMutation({
-    mutationFn: () =>
-      patchItem(zoneId, item.lineNumber, {
+    mutationFn: () => {
+      if (useMock) {
+        return Promise.resolve(
+          patchMockItem(zoneId, item.lineNumber, {
+            rawFields: draft.rawFields,
+            name: draft.name,
+            category: draft.category,
+            macro: draft.macro,
+            description: draft.description,
+          }),
+        );
+      }
+      return patchItem(zoneId, item.lineNumber, {
         rawFields: draft.rawFields,
         overrides: {
           name: draft.name,
@@ -49,7 +66,8 @@ export function ItemInspector({ zoneId, item }: Props) {
           macro: draft.macro,
           description: draft.description,
         },
-      }),
+      });
+    },
     onSuccess: (saved) => {
       toast.success("Saved", { description: `${saved.name} (line ${saved.lineNumber})` });
       qc.invalidateQueries({ queryKey: ["items", zoneId] });

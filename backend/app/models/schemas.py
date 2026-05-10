@@ -48,7 +48,7 @@ class PagedItems(BaseModel):
 class ItemOverrides(BaseModel):
     """Partial logical fields for PATCH."""
 
-    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     name: Optional[str] = None
     category: Optional[str] = None

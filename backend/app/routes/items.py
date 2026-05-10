@@ -26,8 +26,10 @@ def _zone_or_error(zone_id: str):
     return z
 
 
+# All item handlers are sync because itm_csv does blocking file I/O;
+# FastAPI runs `def` routes in its threadpool.
 @router.get("/zones/{zone_id}/items", response_model=PagedItems)
-async def list_items(
+def list_items(
     zone_id: str,
     kind: list[int] | None = Query(None),
     page: int = Query(1, ge=1),
@@ -63,7 +65,7 @@ async def list_items(
 
 
 @router.get("/zones/{zone_id}/items/{line_number}", response_model=ItemRow)
-async def get_item(zone_id: str, line_number: int) -> ItemRow:
+def get_item(zone_id: str, line_number: int) -> ItemRow:
     z = _zone_or_error(zone_id)
     try:
         item = itm_csv.get_item_at_line(z.itm_path, line_number)
@@ -94,7 +96,7 @@ async def get_item(zone_id: str, line_number: int) -> ItemRow:
 
 
 @router.patch("/zones/{zone_id}/items/{line_number}", response_model=ItemRow)
-async def patch_item(
+def patch_item(
     zone_id: str,
     line_number: int,
     body: PatchItemInput,
@@ -109,7 +111,22 @@ async def patch_item(
             line_number=line_number,
         )
 
-    lines = itm_csv.read_physical_lines(z.itm_path)
+    try:
+        lines = itm_csv.read_physical_lines(z.itm_path)
+    except OSError as exc:
+        _log.warning(
+            "patch_read_failed zone=%s line=%s err=%s",
+            zone_id,
+            line_number,
+            exc,
+        )
+        raise ApiError(
+            500,
+            code="IO_ERROR",
+            detail=str(exc),
+            zone_id=zone_id,
+            line_number=line_number,
+        ) from exc
     idx = line_number - 1
     if idx < 0 or idx >= len(lines):
         raise ApiError(
@@ -163,7 +180,21 @@ async def patch_item(
             line_number=line_number,
         ) from exc
 
-    out = itm_csv.get_item_at_line(z.itm_path, line_number)
+    try:
+        out = itm_csv.get_item_at_line(z.itm_path, line_number)
+    except OSError as exc:
+        _log.exception(
+            "patch_read_after_write_failed zone=%s line=%s",
+            zone_id,
+            line_number,
+        )
+        raise ApiError(
+            500,
+            code="IO_ERROR",
+            detail=str(exc),
+            zone_id=zone_id,
+            line_number=line_number,
+        ) from exc
     if out is None:
         raise ApiError(
             500,
