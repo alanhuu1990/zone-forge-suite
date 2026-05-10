@@ -1,0 +1,14 @@
+# Copy to zone-forge-manifest.yaml (or set ZONE_FORGE_MANIFEST to this file).
+# Paths may be absolute or relative to THIS manifest file's directory.
+#
+# Example using Free Infantry repo assets (adjust drive/path for your machine):
+#
+# zones:
+#   - id: ctfpl
+#     name: CTF Pro League
+#     itm: ../../../assets/CTFPL/CTFPL/CTFPL Zone Server/assets/ctfpl.itm
+
+zones:
+  - id: demo
+    name: Demo Zone
+    itm: "./sample.itm"

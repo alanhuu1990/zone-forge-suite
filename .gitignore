@@ -30,3 +30,13 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python (backend/)
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/.pytest_cache/
+backend/*.egg-info/
+
+# Local Zone Forge manifest (machine-specific paths). Use .example.yaml as a template.
+backend/zone-forge-manifest.yaml

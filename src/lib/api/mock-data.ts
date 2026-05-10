@@ -25,7 +25,7 @@ const ARMOR_NAMES = [
   "Shock Trooper Plate", "Marauder Harness",
 ];
 
-const CATEGORIES: Record<ItemKind, string[]> = {
+const CATEGORIES: Partial<Record<ItemKind, string[]>> = {
   4: ["Munitions", "Pickup", "Reserve"],
   6: ["Primary", "Secondary", "Heavy", "Explosive"],
   7: ["Ground", "Air", "Mech", "Recon"],
@@ -78,16 +78,16 @@ function buildItems(): ItemRow[] {
   let id = 1000;
 
   WEAPON_NAMES.forEach((n, i) => {
-    rows.push(mkRow(line++, 6, id++, n, CATEGORIES[6][i % CATEGORIES[6].length]));
+    rows.push(mkRow(line++, 6, id++, n, CATEGORIES[6]![i % CATEGORIES[6]!.length]));
   });
   AMMO_NAMES.forEach((n, i) => {
-    rows.push(mkRow(line++, 4, id++, n, CATEGORIES[4][i % CATEGORIES[4].length]));
+    rows.push(mkRow(line++, 4, id++, n, CATEGORIES[4]![i % CATEGORIES[4]!.length]));
   });
   VEHICLE_NAMES.forEach((n, i) => {
-    rows.push(mkRow(line++, 7, id++, n, CATEGORIES[7][i % CATEGORIES[7].length]));
+    rows.push(mkRow(line++, 7, id++, n, CATEGORIES[7]![i % CATEGORIES[7]!.length]));
   });
   ARMOR_NAMES.forEach((n, i) => {
-    rows.push(mkRow(line++, 13, id++, n, CATEGORIES[13][i % CATEGORIES[13].length]));
+    rows.push(mkRow(line++, 13, id++, n, CATEGORIES[13]![i % CATEGORIES[13]!.length]));
   });
 
   return rows;

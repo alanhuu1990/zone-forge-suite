@@ -1,83 +1,121 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { listZones, listItems } from "@/lib/api/endpoints";
+import { listItems, listZones, validateZone } from "@/lib/api/endpoints";
+import { useSettings } from "@/lib/settings-store";
+import type { ItemRow, ValidationFinding as ApiFinding } from "@/lib/api/types";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { AlertTriangle, CheckCircle2, Info, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/items/validate")({
   head: () => ({
     meta: [
       { title: "Validate — Infantry Developer Console" },
-      { name: "description", content: "Run client-side checks across .itm rows: empty names, duplicate IDs, suspicious values." },
+      {
+        name: "description",
+        content:
+          "Run checks across .itm rows — server-side when live API is enabled.",
+      },
     ],
   }),
   component: ValidatePage,
 });
 
-type Severity = "warn" | "error" | "info";
+function computeClientFindings(items: ItemRow[]): ApiFinding[] {
+  const out: ApiFinding[] = [];
+  const idCounts = new Map<number, number>();
+  items.forEach((i) => idCounts.set(i.itemId, (idCounts.get(i.itemId) ?? 0) + 1));
 
-interface Finding {
-  severity: Severity;
-  lineNumber: number;
-  itemId: number;
-  name: string;
-  rule: string;
-  message: string;
+  for (const it of items) {
+    if (!it.name.trim()) {
+      out.push({
+        severity: "error",
+        lineNumber: it.lineNumber,
+        itemId: it.itemId,
+        name: it.name,
+        rule: "name.empty",
+        message: "Item has no name.",
+      });
+    }
+    if ((idCounts.get(it.itemId) ?? 0) > 1) {
+      out.push({
+        severity: "warn",
+        lineNumber: it.lineNumber,
+        itemId: it.itemId,
+        name: it.name,
+        rule: "itemId.duplicate",
+        message: `Duplicate itemId ${it.itemId} appears ${idCounts.get(it.itemId)} times.`,
+      });
+    }
+    it.rawFields.forEach((v, idx) => {
+      const n = Number(v);
+      if (Number.isFinite(n) && Math.abs(n) > 1e7) {
+        out.push({
+          severity: "warn",
+          lineNumber: it.lineNumber,
+          itemId: it.itemId,
+          name: it.name,
+          rule: "field.suspiciousMagnitude",
+          message: `Column ${idx} = ${v} (suspiciously large)`,
+          column: idx,
+        });
+      }
+    });
+    if (!it.description.trim()) {
+      out.push({
+        severity: "info",
+        lineNumber: it.lineNumber,
+        itemId: it.itemId,
+        name: it.name,
+        rule: "description.empty",
+        message: "Description is blank.",
+      });
+    }
+  }
+  return out;
 }
 
 function ValidatePage() {
+  const useMock = useSettings((s) => s.useMock);
   const zonesQ = useQuery({ queryKey: ["zones"], queryFn: listZones });
   const [zoneId, setZoneId] = useState<string | null>(null);
   const activeZone = zoneId ?? zonesQ.data?.[0]?.id ?? null;
 
+  const [weaponsOnly, setWeaponsOnly] = useState(false);
+
   const itemsQ = useQuery({
     queryKey: ["items", activeZone],
     queryFn: () => listItems(activeZone!),
-    enabled: !!activeZone,
+    enabled: !!activeZone && useMock,
   });
 
-  const findings = useMemo<Finding[]>(() => {
-    const items = itemsQ.data?.items ?? [];
-    const out: Finding[] = [];
-    const idCounts = new Map<number, number>();
-    items.forEach((i) => idCounts.set(i.itemId, (idCounts.get(i.itemId) ?? 0) + 1));
+  const serverValidationQ = useQuery({
+    queryKey: ["validation", activeZone, weaponsOnly],
+    queryFn: () =>
+      validateZone(activeZone!, weaponsOnly ? { kinds: [6] } : {}),
+    enabled: !!activeZone && !useMock,
+  });
 
-    for (const it of items) {
-      if (!it.name.trim()) {
-        out.push({
-          severity: "error", lineNumber: it.lineNumber, itemId: it.itemId, name: it.name,
-          rule: "name.empty", message: "Item has no name.",
-        });
-      }
-      if ((idCounts.get(it.itemId) ?? 0) > 1) {
-        out.push({
-          severity: "warn", lineNumber: it.lineNumber, itemId: it.itemId, name: it.name,
-          rule: "itemId.duplicate", message: `Duplicate itemId ${it.itemId} appears ${idCounts.get(it.itemId)} times.`,
-        });
-      }
-      it.rawFields.forEach((v, idx) => {
-        const n = Number(v);
-        if (Number.isFinite(n) && Math.abs(n) > 1e7) {
-          out.push({
-            severity: "warn", lineNumber: it.lineNumber, itemId: it.itemId, name: it.name,
-            rule: "field.suspiciousMagnitude",
-            message: `Column ${idx} = ${v} (suspiciously large)`,
-          });
-        }
-      });
-      if (!it.description.trim()) {
-        out.push({
-          severity: "info", lineNumber: it.lineNumber, itemId: it.itemId, name: it.name,
-          rule: "description.empty", message: "Description is blank.",
-        });
-      }
-    }
-    return out;
-  }, [itemsQ.data]);
+  const clientFindings = useMemo(
+    () => computeClientFindings(itemsQ.data?.items ?? []),
+    [itemsQ.data],
+  );
+
+  const findings: ApiFinding[] = useMock
+    ? clientFindings
+    : serverValidationQ.data?.findings ?? [];
+
+  const loading = useMock ? itemsQ.isLoading : serverValidationQ.isLoading;
+  const error = useMock ? itemsQ.error : serverValidationQ.error;
 
   const counts = {
     error: findings.filter((f) => f.severity === "error").length,
@@ -87,24 +125,48 @@ function ValidatePage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6">
-      <div className="mb-4 flex items-end justify-between gap-4">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold">Validate</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Non-blocking checks across the selected zone.
+            {useMock
+              ? "Client-side checks on items loaded from mock data."
+              : "Server-side scan from the FastAPI backend (same rules as mock checks)."}
           </p>
         </div>
-        <Select value={activeZone ?? undefined} onValueChange={setZoneId}>
-          <SelectTrigger className="h-8 w-[220px]">
-            <SelectValue placeholder="Select a zone" />
-          </SelectTrigger>
-          <SelectContent>
-            {zonesQ.data?.map((z) => (
-              <SelectItem key={z.id} value={z.id}>{z.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-wrap items-center gap-4">
+          {!useMock && (
+            <div className="flex items-center gap-2">
+              <Switch
+                id="weapons-only"
+                checked={weaponsOnly}
+                onCheckedChange={(v) => setWeaponsOnly(!!v)}
+              />
+              <Label htmlFor="weapons-only" className="cursor-pointer text-sm font-normal">
+                Weapons only (kind 6)
+              </Label>
+            </div>
+          )}
+          <Select value={activeZone ?? undefined} onValueChange={setZoneId}>
+            <SelectTrigger className="h-8 w-[220px]">
+              <SelectValue placeholder="Select a zone" />
+            </SelectTrigger>
+            <SelectContent>
+              {zonesQ.data?.map((z) => (
+                <SelectItem key={z.id} value={z.id}>
+                  {z.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
+
+      {error && (
+        <div className="mb-4 rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {(error as Error).message}
+        </div>
+      )}
 
       <div className="mb-4 grid grid-cols-3 gap-3">
         <Stat label="Errors" value={counts.error} tone="error" />
@@ -113,7 +175,11 @@ function ValidatePage() {
       </div>
 
       <div className="overflow-hidden rounded-md border bg-surface">
-        {findings.length === 0 ? (
+        {loading ? (
+          <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Running validation…
+          </div>
+        ) : findings.length === 0 ? (
           <div className="flex items-center gap-2 p-6 text-sm text-success">
             <CheckCircle2 className="h-4 w-4" /> No findings — looks clean.
           </div>
@@ -127,7 +193,9 @@ function ValidatePage() {
                     <span>line {f.lineNumber}</span>
                     <span>·</span>
                     <span>id {f.itemId}</span>
-                    <Badge variant="outline" className="font-mono text-[10px]">{f.rule}</Badge>
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      {f.rule}
+                    </Badge>
                   </div>
                   <div className="mt-0.5">
                     <span className="font-medium">{f.name || "(unnamed)"}</span>
@@ -138,7 +206,7 @@ function ValidatePage() {
             ))}
           </ul>
         )}
-        {findings.length > 200 && (
+        {!loading && findings.length > 200 && (
           <div className="border-t px-4 py-2 text-xs text-muted-foreground">
             Showing first 200 of {findings.length} findings.
           </div>
@@ -148,9 +216,21 @@ function ValidatePage() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: number; tone: "error" | "warn" | "info" }) {
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: "error" | "warn" | "info";
+}) {
   const color =
-    tone === "error" ? "text-destructive" : tone === "warn" ? "text-warning" : "text-muted-foreground";
+    tone === "error"
+      ? "text-destructive"
+      : tone === "warn"
+        ? "text-warning"
+        : "text-muted-foreground";
   return (
     <div className="rounded-md border bg-surface p-3">
       <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
@@ -159,8 +239,12 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: "err
   );
 }
 
-function SeverityIcon({ s }: { s: Severity }) {
-  if (s === "error") return <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />;
-  if (s === "warn") return <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />;
+function SeverityIcon({ s }: { s: ApiFinding["severity"] }) {
+  if (s === "error") {
+    return <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />;
+  }
+  if (s === "warn") {
+    return <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />;
+  }
   return <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />;
 }

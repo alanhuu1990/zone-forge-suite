@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listZones, listItems } from "@/lib/api/endpoints";
 import { ItemList } from "@/components/items/item-list";
 import { ItemInspector } from "@/components/items/item-inspector";
+import { ZoneDiscoveryDialog } from "@/components/items/zone-discovery-dialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -51,6 +52,7 @@ function ItemEditor() {
             ))}
           </SelectContent>
         </Select>
+        <ZoneDiscoveryDialog />
         {zone && (
           <span className="rounded-md border bg-surface-elevated px-2 py-1 font-mono text-xs text-muted-foreground">
             {zone.path}
@@ -62,7 +64,7 @@ function ItemEditor() {
       </div>
 
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
-        <ResizablePanel defaultSize={32} minSize={22} maxSize={50}>
+        <ResizablePanel defaultSize="32" minSize="15" maxSize="55">
           <ItemList
             items={items}
             selectedLine={selectedItem?.lineNumber ?? null}
@@ -70,7 +72,7 @@ function ItemEditor() {
           />
         </ResizablePanel>
         <ResizableHandle withHandle />
-        <ResizablePanel defaultSize={68}>
+        <ResizablePanel defaultSize="68">
           {selectedItem && activeZone ? (
             <ItemInspector
               key={`${activeZone}-${selectedItem.lineNumber}`}

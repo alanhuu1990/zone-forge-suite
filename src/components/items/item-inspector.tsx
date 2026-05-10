@@ -62,10 +62,10 @@ export function ItemInspector({ zoneId, item }: Props) {
       const next = [...d.rawFields];
       next[idx] = value;
       const patch: Partial<ItemRow> = { rawFields: next };
-      if (idx === 2) patch.name = value;
-      if (idx === 3) patch.category = value;
-      if (idx === 4) patch.macro = value;
-      if (idx === 5) patch.description = value;
+      if (idx === 3) patch.name = value;
+      if (idx === 4) patch.category = value;
+      if (idx === 5) patch.macro = value;
+      if (idx === 6) patch.description = value;
       return { ...d, ...patch };
     });
   };
@@ -73,7 +73,7 @@ export function ItemInspector({ zoneId, item }: Props) {
   const updateSummary = (key: "name" | "category" | "macro" | "description", value: string) => {
     setDraft((d) => {
       const next = [...d.rawFields];
-      const idx = key === "name" ? 2 : key === "category" ? 3 : key === "macro" ? 4 : 5;
+      const idx = key === "name" ? 3 : key === "category" ? 4 : key === "macro" ? 5 : 6;
       next[idx] = value;
       return { ...d, [key]: value, rawFields: next };
     });
@@ -185,7 +185,7 @@ export function ItemInspector({ zoneId, item }: Props) {
         </TabsContent>
 
         <TabsContent value="raw" className="min-h-0 flex-1 overflow-hidden">
-          <RawColumnsGrid rawFields={draft.rawFields} onChange={updateRaw} />
+          <RawColumnsGrid rawFields={draft.rawFields} itemKind={item.kind} onChange={updateRaw} />
         </TabsContent>
 
         <TabsContent value="history" className="min-h-0 flex-1 overflow-auto p-4">
