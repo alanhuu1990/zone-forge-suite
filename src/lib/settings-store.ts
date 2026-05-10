@@ -12,7 +12,7 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       apiBaseUrl: "http://127.0.0.1:8000",
-      useMock: true,
+      useMock: false,
       setApiBaseUrl: (apiBaseUrl) => set({ apiBaseUrl }),
       setUseMock: (useMock) => set({ useMock }),
     }),

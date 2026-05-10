@@ -7,7 +7,7 @@ import { KindBadge } from "./kind-badge";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const ALL_KINDS: ItemKind[] = [4, 6, 7, 13];
+const ALL_KINDS: ItemKind[] = [1, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 
 interface Props {
   items: ItemRow[];

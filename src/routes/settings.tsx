@@ -35,9 +35,9 @@ function SettingsPage() {
             placeholder="http://127.0.0.1:8000"
           />
           <p className="text-xs text-muted-foreground">
-            Used when "Use mock data" is off. The future FastAPI backend should expose
+            Used when &quot;Use mock data&quot; is off. The Zone Forge API serves
             <code className="mx-1 rounded bg-surface-elevated px-1 py-0.5 text-[11px]">/api/v1/zones</code>
-            and related endpoints.
+            and related routes (run it from <code className="rounded bg-surface-elevated px-1 py-0.5 text-[11px]">zone-forge-suite/backend</code>).
           </p>
         </div>
 
