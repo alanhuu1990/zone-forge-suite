@@ -1,0 +1,40 @@
+# GA_Modbus_Python_App Development Guidelines
+
+Auto-generated from all feature plans. Last updated: 2025-11-20
+
+## Active Technologies
+- Python 3.x (existing repo) + Existing `src.runaway_analyzer` (runaway_csv_analyzer, ml_runaway_analyzer), tomllib/tomli for config (031-ml-phase1-critical-fixes)
+- CSV input; config TOML; report output (existing) (031-ml-phase1-critical-fixes)
+- Python 3.x (existing repo) + Existing `src.runaway_analyzer` (ml_runaway_analyzer, ml_features, runaway_csv_analyzer), scikit-learn, pandas, numpy; tomllib/tomli for config (032-ml-phase2-enhancements)
+- CSV input; config TOML (ml_config.toml, runaway_config.toml); model PKL; sidecar JSON and batch reports (032-ml-phase2-enhancements)
+- C# (.NET 8.0) + EpPathFinding.cs (A* / JumpPoint Search), SharpSteer (steering behaviors), CS-Script (runtime script compilation) (001-bot-team-pathfinding)
+- XML files (`<mapname>.waypoints.xml`) for waypoint data; `server.xml` for bot configuration (001-bot-team-pathfinding)
+- Python **3.11+** + **FastAPI**, **Uvicorn**, **Pydantic v2**, **PyYAML** or **tomllib** + TOML writer for manifest (either acceptable), **httpx** (tests) (002-weapon-editor-api)
+- Files — zone manifest + `.itm` CSV tables on disk (no database) (002-weapon-editor-api)
+
+- [e.g., Python 3.11, Swift 5.9, Rust 1.75 or NEEDS CLARIFICATION] + [e.g., FastAPI, UIKit, LLVM or NEEDS CLARIFICATION] (feature/014-add-date-tested-column)
+
+## Project Structure
+
+```text
+backend/
+frontend/
+tests/
+```
+
+## Commands
+
+cd src; pytest; ruff check .
+
+## Code Style
+
+[e.g., Python 3.11, Swift 5.9, Rust 1.75 or NEEDS CLARIFICATION]: Follow standard conventions
+
+## Recent Changes
+- 002-weapon-editor-api: Added Python **3.11+** + **FastAPI**, **Uvicorn**, **Pydantic v2**, **PyYAML** or **tomllib** + TOML writer for manifest (either acceptable), **httpx** (tests)
+- 001-bot-team-pathfinding: Added C# (.NET 8.0) + EpPathFinding.cs (A* / JumpPoint Search), SharpSteer (steering behaviors), CS-Script (runtime script compilation)
+- 032-ml-phase2-enhancements: Added Python 3.x (existing repo) + Existing `src.runaway_analyzer` (ml_runaway_analyzer, ml_features, runaway_csv_analyzer), scikit-learn, pandas, numpy; tomllib/tomli for config
+
+
+<!-- MANUAL ADDITIONS START -->
+<!-- MANUAL ADDITIONS END -->

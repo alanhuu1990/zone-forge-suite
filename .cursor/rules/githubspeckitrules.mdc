@@ -1,0 +1,697 @@
+---
+alwaysApply: true
+---
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+The GA Modbus Python Application is a comprehensive Battery Management System (BMS) for monitoring and logging data from GA battery systems via Modbus RTU communication. The project supports three main modes of operation:
+
+1. **GUI Application** (`src/app.py`) - PyQt6-based real-time monitoring interface. Not used.
+2. **Standalone CLI Logger** (`src/modbus_standalone_logger.py`) - Command-line data logging
+3. **Web Dashboard** (`src/modbus_dashboard.py`) - Real-time web-based visualization with WebSocket support
+4. **P3E Test Manager** ('P3E-Report/p3e_test_manager.ps1') - Powershell script that launches the Standalone CLI logger and the Web Dashboard, also manages RMA packs based on Serial and RMA numbers. Charge and Discharge tests.
+
+## Development Commands
+
+### Environment Setup
+```bash
+# Create virtual environment (recommended)
+python -m venv venv
+venv\Scripts\activate  # Windows
+source venv/bin/activate  # Linux/Mac
+
+# Install dependencies
+pip install -r requirements.txt
+
+# For GUI features, also install PyQt6:
+pip install PyQt6
+
+# For web dashboard features:
+pip install plotly dash pandas numpy dash-bootstrap-components websockets
+```
+
+### Running the Applications
+
+**GUI Application:**
+```bash
+python -m src
+# or
+python src/app.py
+```
+
+**Standalone CLI Logger:**
+```bash
+python src/modbus_standalone_logger.py --help
+# Interactive mode:
+python src/modbus_standalone_logger.py
+# Direct logging:
+python src/modbus_standalone_logger.py --port COM3 --serial 1234 --output log/
+```
+
+**Web Dashboard:**
+```bash
+python src/modbus_dashboard.py --config-path config.toml
+# or using PowerShell script:
+scripts/run_dashboard_fixed.ps1
+```
+
+### Testing and Development
+```bash
+# Run modbus query test
+python src/modbus_query_test.py
+
+# Check available serial ports
+python src/check_ports.py
+
+# Test specific components
+python -m pytest tests/  # if pytest is available
+```
+
+### Useful Scripts
+- `scripts/run_standalone_modbus_logger.ps1` - Launch logger with pre-configured settings
+- `scripts/run_dashboard_fixed.ps1` - Start web dashboard with error handling
+- `scripts/run_bms_cli.ps1` - Command-line interface launcher
+- `scripts/cleanup.ps1/.bat` - Clean temporary files and logs
+
+## Architecture Overview
+
+### Core Components
+
+**Communication Layer** (`src/communication/`):
+- `modbus_worker.py` - Basic Modbus RTU communication
+- `extended_modbus_worker.py` - Extended register reading with AFE support
+- `afe_register_reader.py` - Analog Front End specific register handling
+
+**GUI Framework** (`src/gui/`):
+- PyQt6-based modular widget system
+- Real-time plotting with `realtime_plot.py`
+- Data tables, session management, and configuration dialogs
+- Responsive layout with tab-based organization
+
+**Dashboard System** (`src/dashboard/`):
+- Plotly/Dash-based web interface with WebSocket real-time updates
+- Modular configuration system with TOML support
+- CSV data reading and real-time streaming
+- Responsive plotting with auto-scaling
+
+**Core Business Logic** (`src/core/`):
+- `session_manager.py` - Session tracking and data persistence
+- `modbus_worker.py` - Thread-safe Modbus communication
+- `balance_detector.py` - Battery cell balance analysis
+- `cell_runaway_analyzer.py` - Safety monitoring for thermal runaway
+
+### Data Flow Architecture
+
+1. **Modbus Communication**: Serial RTU communication with configurable timeouts and retry logic
+2. **Data Processing**: Real-time scaling, filtering, and validation of battery parameters
+3. **Storage**: CSV logging with configurable intervals and automatic directory creation
+4. **Visualization**: Multiple concurrent visualization paths (PyQt6 plots, web dashboard, CLI output)
+5. **Session Management**: Persistent configuration and session state tracking
+
+### Configuration System
+
+The application uses TOML configuration files:
+- `config.toml` - Main GUI application settings
+- `modbus-standalone-cli-config.toml` - CLI logger configuration
+- Supports hot-reloading and validation of configuration changes
+
+### Key Data Structures
+
+**Register Maps**: Comprehensive mapping of Modbus registers to battery parameters:
+- Voltage, current, temperature measurements
+- AFE (Analog Front End) status and configuration registers
+- Fuel gauge status and extended parameters
+- Coil registers for control operations
+
+**Session Data**: Structured storage of logging sessions with metadata:
+- Serial numbers, RMA tracking, timestamps
+- Automatic session validation and migration
+- Export capabilities for analysis tools
+
+## Development Guidelines
+
+### Code Organization
+- Modular architecture with clear separation of concerns
+- PyQt6 widgets are self-contained with minimal dependencies
+- All Modbus communication goes through worker classes for thread safety
+- Configuration management is centralized in `src/utils/config_manager.py`
+
+### Error Handling
+- Robust serial communication with automatic reconnection
+- Graceful degradation when optional dependencies are missing
+- Comprehensive logging throughout the application stack
+- User-friendly error messages with troubleshooting guidance
+
+### Security Considerations
+- Path validation for file operations (`src/security/path_validator.py`)
+- Resource management to prevent memory leaks during long-running sessions
+- Safe handling of serial port access and cleanup
+
+### Testing Approach
+- Hardware-in-the-loop testing with actual BMS hardware
+- Mock testing for development without physical hardware
+- Performance benchmarking tools in `utilities/` directory
+- Comprehensive validation of register reading accuracy
+
+## Documentation Standards
+
+### Summary Report Management
+
+All Claude Code generated summary reports must follow this organization pattern:
+
+**Storage Location:**
+- Save all generated summary reports to `docs/claude-code-summary-reports/`
+- Organize reports into subfolders by date using format: `MM-DD-YY`
+- Example: `docs/claude-code-summary-reports/10-30-25/feature_implementation.md`
+
+**Index Maintenance:**
+- Whenever a summary report is generated, add an entry to `docs/claude-code-summary-reports/summary-reports.md`
+- Use a table of contents with links to each report
+- Include brief description of each report's content
+
+**Benefits:**
+- Maintains searchable history of all development work
+- Provides context for future development sessions
+- Creates audit trail for feature implementations and fixes
+- Prevents loss of important implementation details
+
+## Key Files for Common Tasks
+
+**Adding new register support**: 
+- `src/utils/constants.py` - Register definitions and scaling functions
+- `src/modbus_query_test.py` - Register reading implementation
+
+**GUI modifications**:
+- `src/gui/widgets/` - Individual widget components
+- `src/themes/styles.py` - Visual styling and themes
+
+**Dashboard enhancements**:
+- `src/dashboard/plotting/plot_manager.py` - Plot generation and management
+- `src/dashboard/core/data_manager.py` - Data processing pipeline
+
+**CLI tool changes**:
+- `src/cli/` - Command-line interface modules
+- `src/modbus_standalone_logger.py` - Main CLI application
+
+## Project Structure Notes
+
+The project underwent major reorganization in 2025-01-11:
+- Test scripts moved to `testing/` directory
+- Utility scripts in `utilities/` directory
+- Documentation organized in `docs/` with topic-based subdirectories
+- Sample data files organized in `data-samples/`
+- Archive files moved to `archives/`
+
+When working with the codebase, refer to the `CHANGELOG.md` for recent changes and the organized `docs/` structure for specific implementation guidance.
+
+## P3E Current Detection Fix
+
+- Summary: P3E Test Manager now prioritizes `fg_current` (mA) over `afe_current` when deriving the current value embedded into CSV-related outputs. Values scale from mA to A and round to a whole number for filenames.
+- Implementation: Header-based column detection with priority, unit scaling, bounds validation, and integer rounding.
+- Entry Points:
+  - Column detection and scaling start at `P3E-Report/p3e_test_manager.ps1:672`.
+  - Peak detection, scaling, and rounding at `P3E-Report/p3e_test_manager.ps1:766` and `P3E-Report/p3e_test_manager.ps1:793`.
+- Behavior:
+  - Priority: `fg_current` → fallbacks like `current`/`Current` labels.
+  - Units: `fg_current` divides by 1000 to convert mA→A; fallbacks assumed A.
+  - Range checks: ignores unreasonable values (>100 A or >100000 mA as applicable).
+  - Rounding: absolute value rounded to nearest whole amp for filenames.
+- Validate:
+  - Generate a CSV via normal charge/discharge flow and confirm the latest file name includes the expected 4‑digit current block (e.g., `0005`).
+  - Quick scan prints sample header and first few row values; see `P3E-Report/p3e_test_manager.ps1:666` and `P3E-Report/p3e_test_manager.ps1:724` for debug output.
+- Edge cases handled:
+  - Missing `fg_current` header → fallback patterns; ultimately defaults to typical index with scaling.
+  - Zero/near-zero currents remain `0000`.
+  - Negative discharge currents formatted using absolute value.
+- Maintenance notes:
+  - If CSV headers change, update detection patterns at `P3E-Report/p3e_test_manager.ps1:690`.
+  - Adjust reasonable bounds at `P3E-Report/p3e_test_manager.ps1:720` if hardware ranges change.
+
+## CSV Consolidation for Complete SOC Coverage
+
+- Summary: Python utility script consolidates multiple incomplete test CSV files into single files with complete 0-100% SOC (charge) or 100-0% SOC (discharge) coverage.
+- Implementation: `P3E-Report/test-artifacts/python-scripts/util/consolidate_csv.py`
+- Key Features:
+  - Intelligently combines CSV files while handling overlapping SOC ranges
+  - Uses **standard P3E naming convention** (`YYYYMMDD_HHMMSS-SERIAL-RMA.csv`) for runaway analyzer compatibility
+  - Automatically moves original incomplete files to `incomplete/` subdirectory
+  - Supports both charge (0→100%) and discharge (100→0%) test types
+- Usage:
+  ```bash
+  # Charge consolidation example
+  python3 P3E-Report/test-artifacts/python-scripts/util/consolidate_csv.py \
+      --type charge --serial 0599 \
+      --input-dir P3E-Report/test-artifacts/0599/final-test-covered/charge
+
+  # Discharge consolidation example
+  python3 P3E-Report/test-artifacts/python-scripts/util/consolidate_csv.py \
+      --type discharge --serial 0599 \
+      --input-dir P3E-Report/test-artifacts/0599/final-test-covered/discharge
+  ```
+- Entry Points:
+  - Main script: `P3E-Report/test-artifacts/python-scripts/util/consolidate_csv.py`
+  - Documentation: `P3E-Report/test-artifacts/python-scripts/util/CLAUDE.md`
+- Behavior:
+  - Scans directory for CSV files matching serial number pattern
+  - Analyzes SOC ranges from `fg_state_of_charge` column
+  - Sorts files by SOC start value (ascending for charge, descending for discharge)
+  - Combines rows while eliminating overlapping data points
+  - Output filename uses latest file's timestamp in standard format
+  - Validates complete SOC coverage (0-100% or 100-0%)
+- **Critical**: Output file MUST use standard P3E naming convention (`YYYYMMDD_HHMMSS-SERIAL-RMA.csv`) without additional suffixes to maintain compatibility with runaway analyzer script
+- Validation:
+  - Check consolidated file has complete SOC range (0% start, 100% end for charge; 100% start, 0% end for discharge)
+  - Verify total row count is sum of unique data points from all input files
+  - Confirm filename follows `YYYYMMDD_HHMMSS-SERIAL-RMA.csv` pattern
+- Edge cases handled:
+  - Files with overlapping SOC ranges (keeps all unique data points)
+  - Multiple input files sorted by timestamp
+  - Preserves all CSV headers and data integrity
+- Maintenance notes:
+  - If P3E naming convention changes, update filename generation at `consolidate_csv.py:206`
+  - Script requires Python 3.6+ with standard library only (no external dependencies)
+
+### PowerShell Integration for CSV Consolidation
+
+**Summary:** P3E Test Manager now includes comprehensive PowerShell integration for CSV consolidation with three access methods: manual menu option, post-validation suggestions, and automatic pre-analysis consolidation.
+
+#### Option 11: Consolidate CSV Files (Manual)
+
+**Access:** From P3E Test Manager main menu, select **Option 11: Consolidate CSV Files**
+
+**Features:**
+- **Single Pack Consolidation**: Choose specific serial number and category
+  - Interactive selection of consolidation opportunities
+  - Preview of files to be consolidated
+  - Confirmation prompts before execution
+- **Batch Consolidation**: Process all packs with incomplete files
+  - Automatic scanning of all serial directories
+  - Summary preview showing affected packs
+  - Batch execution with progress tracking
+
+**Workflow:**
+```powershell
+# Run P3E Test Manager
+.\p3e_test_manager_dev.ps1
+
+# Select Option 11
+# Choose mode:
+#   1. Single Pack - Interactive selection
+#   2. Batch - Process all incomplete files
+```
+
+**Safety Features:**
+- Always prompts for confirmation before consolidation
+- Shows detailed preview of files and operations
+- Original files moved to `incomplete/` subdirectory (never deleted)
+- Consolidation activity logged to `test-artifacts/logs/consolidation.log`
+
+#### Post-Validation Consolidation Suggestions (Option 10 Enhancement)
+
+**Summary:** After running CSV validation (Option 10), the system automatically detects consolidation opportunities and offers one-click consolidation.
+
+**Workflow:**
+1. Run **Option 10: Validate CSV Test Artifacts**
+2. After validation completes, system scans for incomplete files
+3. If found, displays:
+   - Summary of affected packs and operations
+   - Detailed breakdown by serial, category, and test type
+4. Prompts: "Would you like to consolidate these files now? (Y/N)"
+5. If Yes:
+   - Shows detailed consolidation preview
+   - Requests final confirmation
+   - Executes batch consolidation
+   - Displays results summary
+   - Suggests re-running validation to see updated status
+
+**Benefits:**
+- Seamless workflow from validation to consolidation
+- No need to manually navigate to Option 11
+- Context-aware: only scans validated serials (full scan or single unit)
+- Smart suggestions based on actual incomplete tests
+
+**Entry Point:** `Validate-CsvArtifacts` function in `p3e_test_manager_dev.ps1:5323`
+
+#### Automatic Pre-Analysis Consolidation (Option 7 Enhancement)
+
+**Summary:** Before running runaway analysis (Option 7), the system automatically checks for incomplete CSV files and offers to consolidate them for improved analysis accuracy.
+
+**Workflow:**
+1. Run **Option 7: Run Runaway Analysis**
+2. Select configuration options (threshold, RMA selection)
+3. System performs **Pre-Analysis CSV Check**:
+   - Scans all serial directories for consolidation opportunities
+   - If found, displays summary with affected packs
+4. Prompts: "Consolidate incomplete files before analysis? (Y/N) [recommended: Y]"
+5. If Yes:
+   - Shows detailed consolidation preview
+   - Requests final confirmation
+   - Executes batch consolidation
+   - Displays results summary
+   - Proceeds with analysis using consolidated data
+6. If No:
+   - Analysis proceeds with current files
+   - Tip displayed: "Use Option 11 to consolidate files manually"
+
+**Benefits:**
+- Ensures runaway analysis uses complete SOC data
+- Prevents analysis errors from fragmented files
+- Improves accuracy of voltage delta calculations
+- No manual pre-processing required
+
+**Recommended:** Always consolidate before analysis for best results
+
+**Entry Point:** `Run-RunawayAnalysis` function in `p3e_test_manager_dev.ps1:3837`
+
+#### PowerShell Helper Functions
+
+**Implementation:** Five core helper functions support all consolidation operations
+
+1. **Get-IncompleteTests** (`p3e_test_manager_dev.ps1:4782`)
+   - Scans serial directories for multiple CSV files in same category/test type
+   - Supports both category-based and legacy directory structures
+   - Returns array of consolidation opportunities with metadata
+
+2. **Test-ConsolidationNeeded** (`p3e_test_manager_dev.ps1:4856`)
+   - Analyzes if consolidation would be beneficial
+   - Checks chronological ordering of files
+   - Returns boolean decision
+
+3. **Show-ConsolidationPreview** (`p3e_test_manager_dev.ps1:4906`)
+   - Displays formatted preview of consolidation plan
+   - Shows file count, serial, category, test type
+   - Provides summary statistics
+
+4. **Invoke-CSVConsolidation** (`p3e_test_manager_dev.ps1:4954`)
+   - Executes Python consolidation script with error handling
+   - Validates input directory and file count
+   - Supports optional confirmation prompts
+   - Logs all consolidation operations
+
+5. **Invoke-BatchConsolidation** (`p3e_test_manager_dev.ps1:5067`)
+   - Processes multiple packs in single operation
+   - Scans all serials or specific list
+   - Shows consolidated preview and prompts for confirmation
+   - Tracks success/failure counts with detailed reporting
+
+**Logging:** All consolidation operations logged to `test-artifacts/logs/consolidation.log` with timestamp, serial, test type, file count, and status.
+
+#### Integration Summary
+
+| Feature | Location | Trigger | Confirmation |
+|---------|----------|---------|--------------|
+| Option 11 Manual | Main Menu | User selection | Always required |
+| Post-Validation | Option 10 | Automatic after validation | Two-stage prompt |
+| Pre-Analysis | Option 7 | Automatic before analysis | Two-stage prompt |
+| Python Direct | Command line | Manual execution | None (standalone) |
+
+**Best Practice Workflow:**
+1. Run **Option 10** to validate test completeness
+2. Accept consolidation if offered (one-click)
+3. Run **Option 7** for runaway analysis (auto-consolidates if needed)
+4. Use **Option 11** for manual consolidation of specific packs
+
+## CSV Test Artifacts Validation
+
+- Summary: Python utility with PowerShell integration provides quick validation and completeness checking for all test artifacts across multiple serial numbers.
+- Implementation: `P3E-Report/test-artifacts/python-scripts/util/validate_csv_naming.py` with PowerShell menu integration (option 10)
+- Key Features:
+  - **Checklist Mode**: Compact overview showing completion status for all units
+  - **Summary Mode**: Brief statistics for quick status check
+  - **Detailed Mode**: Full validation report with filename and SOC range checks
+  - **Single Unit Mode**: Validate specific serial number
+  - **Action Items**: Generates specific to-do list for incomplete tests
+  - **Color-coded Output**: Visual indicators for complete (✅), incomplete (⚠️), missing (❌), error (🔴)
+- PowerShell Integration:
+  ```powershell
+  # Run P3E Test Manager
+  .\p3e_test_manager_dev.ps1
+
+  # Select option 10: Validate CSV Test Artifacts
+  # Then choose validation mode:
+  #   1. Checklist - Quick status overview
+  #   2. Summary - Brief statistics only
+  #   3. Detailed - Full validation report
+  #   4. Single Unit - Validate specific serial number
+  ```
+- Direct Python Usage:
+  ```bash
+  # Checklist mode - all units
+  python3 P3E-Report/test-artifacts/python-scripts/util/validate_csv_naming.py --checklist P3E-Report/test-artifacts
+
+  # Summary mode - brief statistics
+  python3 P3E-Report/test-artifacts/python-scripts/util/validate_csv_naming.py --summary P3E-Report/test-artifacts
+
+  # Detailed mode - full report
+  python3 P3E-Report/test-artifacts/python-scripts/util/validate_csv_naming.py P3E-Report/test-artifacts
+
+  # Single unit checklist
+  python3 P3E-Report/test-artifacts/python-scripts/util/validate_csv_naming.py --checklist P3E-Report/test-artifacts/0599
+  ```
+- Entry Points:
+  - PowerShell function: `Validate-CsvArtifacts` in `P3E-Report/p3e_test_manager_dev.ps1:4587`
+  - Python script: `P3E-Report/test-artifacts/python-scripts/util/validate_csv_naming.py`
+  - Implementation plan: `docs/csv-validator/implementation-plan.md`
+  - Quick reference: `docs/csv-validator/README.md`
+- Validation Criteria:
+  - **Charge Test**: Complete if `min_soc ≤ 5%` and `max_soc ≥ 95%`
+  - **Discharge Test**: Complete if `max_soc ≥ 95%` and `min_soc ≤ 5%`
+  - **Smart Category Logic**:
+    - If `final-test-covered` has ANY CSV files (in charge or discharge), only count covered categories (2 total)
+    - This makes sense because once you start testing with the covered pack, uncovered tests become less relevant
+    - If `final-test-covered` has no CSV files, count all 4 categories (uncovered + covered)
+  - Categories checked:
+    - **When covered has progress**: Only final-test-covered/charge and final-test-covered/discharge (50% each)
+    - **When covered has no progress**: All 4 categories (25% each):
+      1. final-test-uncovered/charge (0% → 100%)
+      2. final-test-uncovered/discharge (100% → 0%)
+      3. final-test-covered/charge (0% → 100%)
+      4. final-test-covered/discharge (100% → 0%)
+- Behavior:
+  - Scans all serial number directories matching `^\d{4}$` pattern
+  - Reads `fg_state_of_charge` column from CSV files
+  - Uses most recent file if multiple CSVs exist in a category
+  - Generates completion percentage (0-100%) for each unit
+  - Provides specific action items for gaps (e.g., "Complete final-test-covered charge: 83% -> 100%")
+  - Exit code: 0 if all complete, 1 if any incomplete (useful for CI/CD)
+- Example Checklist Output:
+  ```
+  Summary: 12 units scanned | 1 complete | 4 incomplete | 7 not started
+
+  Unit: 0599 [100% complete] [counting covered only]
+    ✅ final-test-covered/charge      0% -> 100% (COMPLETE, 17,450 rows)
+    ✅ final-test-covered/discharge   100% -> 0% (COMPLETE, 5,334 rows)
+    Status: ✅ COMPLETE - All test files present and valid
+
+  Unit: 0600 [50% complete] [counting covered only]
+    ✅ final-test-covered/charge      0% -> 100% (COMPLETE, 13,838 rows)
+    ❌ final-test-covered/discharge   No CSV files found
+    Status: ⚠️ INCOMPLETE - Run final-test-covered discharge test
+
+  Unit: 0601 [25% complete]
+    ✅ final-test-uncovered/charge   0% -> 100% (COMPLETE, 16,040 rows)
+    ❌ final-test-uncovered/discharge No CSV files found
+    ❌ final-test-covered/charge      No CSV files found
+    ❌ final-test-covered/discharge   No CSV files found
+    Status: ⚠️ INCOMPLETE - Run final-test-uncovered discharge test, Run final-test-covered charge test
+  ```
+
+  **Note**: Units 0599 and 0600 show "[counting covered only]" because they have CSV files in final-test-covered, so uncovered categories are ignored. Unit 0601 counts all 4 categories because covered has no progress yet.
+- Use Cases:
+  - **Before Analysis**: Verify test data completeness before running runaway analysis
+  - **Quality Assurance**: Ensure all required tests have been performed
+  - **Progress Tracking**: Monitor which packs need additional testing
+  - **Gap Identification**: Find specific SOC ranges that need completion
+  - **Batch Validation**: Check status of 20+ units in seconds
+- **Critical**: This feature complements CSV consolidation - use consolidation to combine partial files, then validate to confirm completeness
+- Validation:
+  - Unit 0599 validated: 100% complete (all 4 categories present with full SOC coverage)
+  - Multi-unit validation tested with 12 units showing varied completion states
+  - Checklist mode provides actionable to-do lists per unit
+  - Summary mode gives quick percentage overview
+- Edge cases handled:
+  - Missing test directories (reports as "No CSV files found")
+  - Incomplete SOC ranges (shows specific gaps like "83% -> 100%")
+  - Multiple CSV files in same category (uses most recent)
+  - Invalid or corrupted CSV files (reports as ERROR status)
+  - Legacy directory structures (handles units without final-test-covered/uncovered)
+- Maintenance notes:
+  - If test categories change, update `test_categories` list at `validate_csv_naming.py:306`
+  - If SOC tolerance changes (currently ±5%), update validation logic at `validate_csv_naming.py:362,366`
+  - PowerShell integration requires Python 3 available in PATH
+  - Script uses Python standard library only (csv, re, sys, argparse, pathlib, datetime, typing)
+- Excel Export Integration (Option 10):
+  - **Automatic Export**: Validation results automatically exported to `P3E-Report/test-artifacts/test-tracker/test-tracker.xlsx`
+  - **Overview Sheet**: Unit, Status, Completion %, Active Phase, Actions Needed, Timestamp
+  - **Detailed Sheet**: Per-category breakdown with SOC ranges and row counts
+  - **Active Phase Column**: Shows "Covered Only" when smart logic is active, "All Phases" otherwise
+  - **Export Modes**: Works with Checklist (mode 1), Summary (mode 2), and Single Unit (mode 4)
+  - **Dual Format**: Uses ImportExcel module for true .xlsx format, falls back to CSV if module unavailable
+  - **Installation**: `Install-Module -Name ImportExcel -Scope CurrentUser` (optional, for best formatting)
+  - See comprehensive documentation in `docs/claude-code-summary-reports/10-29-25/csv_validation_excel_export.md`
+
+## SOC Delta Plot Generation (Feature 007)
+
+The P3E Test Manager now automatically generates voltage delta vs SOC visualization plots for battery pack testing, supporting category-based directory structures (final-test-uncovered, final-test-covered) and legacy structures.
+
+### Quick Usage
+
+**Generate plots for all packs via P3E Test Manager:**
+```powershell
+# Option 3: Generate All Screenshots (includes SOC delta plots)
+# Plots are generated automatically alongside screenshots
+```
+
+**Generate plots for runaway analysis:**
+```powershell
+# Option 7: Run Runaway Analysis (includes plots in consolidated report)
+# Plots are automatically embedded in the consolidated markdown report
+```
+
+**Generate plots standalone (Python API):**
+```python
+from pathlib import Path
+from src.runaway_analyzer.soc_plot_generator import generate_voltage_delta_soc_plot
+
+# Generate plot for a specific pack
+result = generate_voltage_delta_soc_plot(
+    serial="0595",
+    csv_path=Path("P3E-Report/test-artifacts/0595/final-test-uncovered/charge/data.csv"),
+    test_type="charge",
+    category="final-test-uncovered"
+)
+
+if result.success:
+    print(f"Plot generated: {result.metadata.plot_path}")
+```
+
+**Generate plots for all packs (CLI):**
+```bash
+python -m src.runaway_analyzer.runaway_csv_analyzer --generate-plots-all
+```
+
+### Plot Features
+
+- **SOC Coverage Validation**: Only generates plots for complete test cycles (0-100% charge, 100-0% discharge with 2% tolerance)
+- **Colorblind-Safe Styling**: Pink shading for low SOC edge (0-10%), beige for high SOC edge (90-100%)
+- **Threshold Lines**: 100mV base threshold, 200mV warning threshold (configurable via runaway_config.toml)
+- **Category-Aware**: Automatically detects and uses appropriate directory structure
+- **Security**: Path traversal protection with input validation
+- **Logging**: JSON structured logging to test-artifacts/logs/
+
+### Output Locations
+
+- **Uncovered**: `test-artifacts/{serial}/final-test-uncovered/analysis/voltage_delta_soc_{test_type}.png`
+- **Covered**: `test-artifacts/{serial}/final-test-covered/analysis/voltage_delta_soc_{test_type}.png`
+- **Legacy**: `test-artifacts/{serial}/analysis/voltage_delta_soc_{test_type}.png`
+
+### Dependencies
+
+- matplotlib>=3.5.0 (headless Agg backend)
+- pandas>=1.3.0 (CSV reading)
+- numpy>=1.20.0 (data processing)
+
+### Configuration
+
+Threshold values are read from `config/runaway_analyzer_config/runaway_config.toml`:
+```toml
+threshold_mv = 200  # Warning threshold in millivolts
+```
+
+### Consolidated Report Enhancements
+
+The consolidated runaway analysis report now includes an enhanced **SOC Delta Analysis Plots** section with:
+
+#### SOC Delta Summary Table
+- **Overview**: Quick summary table showing all packs at a glance
+- **Columns**:
+  - Pack serial number
+  - Charge max delta (mV)
+  - Discharge max delta (mV)
+  - Overall max delta (mV)
+  - PASS/FAIL status
+- **Color Coding**: Green for PASS, Red for FAIL (when color coding enabled)
+- **Threshold Display**: Shows the threshold value used for PASS/FAIL determination
+
+#### Detailed SOC Delta Plots
+For each pack, the section includes:
+- **Overall Pack Status**: PASS or FAIL based on overall max delta
+- **Max Delta Values**: Displays charge, discharge, and overall max delta values
+- **Test-Specific Status**: Individual PASS/FAIL for charge and discharge tests
+- **SOC Coverage**: Shows actual SOC range covered in each test (e.g., "2.1% - 97.8%")
+- **Plot Images**: Voltage delta vs SOC visualization plots
+
+#### PASS/FAIL Criteria
+- **PASS**: Overall max delta ≤ threshold_mv (default 200mV)
+- **FAIL**: Overall max delta > threshold_mv
+- Both charge and discharge tests are evaluated separately and combined for overall status
+
+#### Example Output Structure
+```markdown
+## SOC Delta Analysis Plots
+
+**Threshold for PASS/FAIL:** 200.0mV
+
+### SOC Delta Summary
+
+| Pack | Charge Max Delta | Discharge Max Delta | Overall Max Delta | Status |
+|------|------------------|---------------------|-------------------|--------|
+| SN:0595 | 150.2mV | 180.5mV | 180.5mV | **PASS** |
+| SN:0596 | 220.3mV | 195.1mV | 220.3mV | **FAIL** |
+
+### Detailed SOC Delta Plots
+
+#### Pack 0595 - Overall Status: **PASS**
+
+**Charge Max Delta:** 150.2mV
+**Discharge Max Delta:** 180.5mV
+**Overall Max Delta:** 180.5mV
+
+**Charge Test (150.2mV):** PASS
+
+*SOC Coverage: 2.1% - 97.8%*
+
+![Charge SOC Delta Plot](...)
+
+**Discharge Test (180.5mV):** PASS
+
+*SOC Coverage: 98.5% - 3.2%*
+
+![Discharge SOC Delta Plot](...)
+```
+
+#### Implementation Details
+- **Location**: `src/runaway_analyzer/runaway_csv_analyzer.py:1557` (embed_plots_in_report function)
+- **Integration**: Automatically embedded in consolidated reports during runaway analysis
+- **Parameters**:
+  - `results_dict`: Dictionary of RunawayAnalysisResult objects with max delta values
+  - `threshold_mv`: Threshold for PASS/FAIL determination
+  - `use_color_coding`: Boolean to enable/disable color-coded status indicators
+
+## GitHub Speckit Implementation
+
+**GitHub Speckit Feature Spec Scripts:**
+- Scripts for implementing new feature specs are located at `cursor\.specify\scripts\powershell`
+- Use these PowerShell scripts when working with GitHub Speckit feature specifications
+- Main scripts include:
+  - `create-new-feature.ps1` - Create new feature specifications
+  - `check-prerequisites.ps1` - Check prerequisites for feature implementation
+  - `update-agent-context.ps1` - Update agent context files
+  - `setup-plan.ps1` - Set up implementation plans
+  - `common.ps1` - Common utility functions
+
+## Active Technologies
+- PowerShell 5.1+ (existing p3e_test_manager.ps1 script) (003-current-validation)
+- File-based (CSV test data, PNG screenshots, Markdown reports, timestamped log files) (003-current-validation)
+- PowerShell 5.1+ (existing `p3e_test_manager.ps1` script) + Python 3.11 (for `src/modbus_standalone_logger.py` and `src/modbus_dashboard.py`), PowerShell modules (no additional external dependencies) (004-multi-category-tests)
+- File-based (JSON settings file `p3e_test_manager_settings.json`, CSV test data, PNG screenshots, Markdown reports) (004-multi-category-tests)
+- Python 3.12.3 (existing codebase standard) (007-soc-delta-category-plots)
+- File-based (CSV input files, PNG output plots, TOML configuration) (007-soc-delta-category-plots)
+- Python 3.12.3 + `requests` or `urllib3` (HTTPS client with SSL/TLS support), `pyserial` (existing), `pymodbus` (existing), `tomli`/`tomli-w` (existing config management) (009-mqtt-telemetry-broadcast)
+- TOML configuration files (`modbus-standalone-cli-config.toml`), local CSV logs (existing) (009-mqtt-telemetry-broadcast)
+
+## Recent Changes
+- 003-current-validation: Added PowerShell 5.1+ (existing p3e_test_manager.ps1 script)

@@ -1,0 +1,6 @@
+---
+description: When the user types /changelog-update or asks to bump version and refresh CHANGELOG from the last release.
+alwaysApply: false
+---
+
+When the user types `/changelog-update` or asks for the same changelog-and-version workflow, read and follow `.cursor/skills/changelog-update/SKILL.md` in full before editing files.
